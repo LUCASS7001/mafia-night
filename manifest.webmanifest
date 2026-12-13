@@ -1,0 +1,9 @@
+{
+  "name": "ليلة المافيا · Mafia Night",
+  "short_name": "Mafia Night",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#05050a",
+  "theme_color": "#05050a",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
