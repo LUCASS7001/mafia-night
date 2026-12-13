@@ -21,7 +21,7 @@
 - **راوي تلقائي** بيدير الليل والفجر والنقاش والتصويت، مع مؤقتات.
 - **8 أدوار:** العرّاب، مافيا، الطبيب، المحقق، الحارس، القنّاص، المجنون، المواطن.
 - **دردشة** للمدينة، وهمس سري للمافيا، ومقبرة للأموات.
-- **جو سينمائي:** مدينة بالليل والنهار، كروت أدوار بتنقلب، أصوات مولّدة، وراوي صوتي.
+- **جو سينمائي:** مدينة بالليل والنهار، كروت أدوار بتنقلب، وشاشات إعلان بين المراحل.
 - **بوتات** لتجربة اللعبة أو لتكملة العدد.
 - إذا عملت تحديث للصفحة، بترجع لنفس اللعبة تلقائياً.
 
@@ -44,7 +44,7 @@ A complete Mafia party game that runs in the browser, with no accounts and no se
 - **Automatic narrator** runs night, dawn, discussion and voting, with timers.
 - **8 roles:** Godfather, Mafia, Doctor, Detective, Bodyguard, Sniper, Jester, Citizen.
 - **Chat** for the town, secret mafia whispers, and a graveyard for the dead.
-- **Cinematic feel:** a living city skyline from night to day, flipping role cards, synthesized sound, and a voice narrator.
+- **Cinematic feel:** a living city skyline from night to day, flipping role cards, and phase title cards.
 - **Bots** to try the game or fill seats.
 - Refresh the page and you rejoin the same game.
 
@@ -89,7 +89,6 @@ js/engine.js        game rules, runs on the host only, plus bots
 js/net.js           PeerJS rooms and reconnection
 js/roles.js         role definitions and auto composition
 js/i18n.js          Arabic / English text
-js/audio.js         synthesized sound + speech narrator
 ```
 
 ## License

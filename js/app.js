@@ -2,7 +2,6 @@ import { t, setLang, getLang, detectLang } from './i18n.js';
 import { ROLE_META, ROLE_ORDER, OPTIONAL_ROLES, MIN_PLAYERS, MAX_PLAYERS, maxMafia, isMafia } from './roles.js';
 import { Game } from './engine.js';
 import { HostNet, ClientNet, newCode, cleanCode } from './net.js';
-import * as audio from './audio.js';
 
 // ---------------------------------------------------------------- helpers
 const $ = s => document.querySelector(s);
@@ -141,8 +140,6 @@ function renderBar() {
   const inRoom = mode === 'host' || mode === 'client';
   tools.innerHTML = `
     <button class="tool text" data-act="lang" title="Language">${I('globe')}<span>${t('language')}</span></button>
-    <button class="tool ${audio.soundOn() ? '' : 'off'}" data-act="sound" title="${esc(t('sound'))}" aria-label="${esc(t('sound'))}" aria-pressed="${audio.soundOn()}">${I(audio.soundOn() ? 'vol' : 'mute')}</button>
-    <button class="tool hide-sm ${audio.voiceEnabled() ? '' : 'off'}" data-act="voice" title="${esc(t('narrator'))}" aria-label="${esc(t('narrator'))}" aria-pressed="${audio.voiceEnabled()}">${I(audio.voiceEnabled() ? 'mic' : 'micOff')}</button>
     <button class="tool hide-sm" data-act="rules" title="${esc(t('howToPlay'))}" aria-label="${esc(t('howToPlay'))}">${I('book')}</button>
     ${inRoom ? `<button class="tool" data-act="leave" title="${esc(t('leave'))}" aria-label="${esc(t('leave'))}">${I('out')}</button>` : ''}`;
   const mid = $('#barMid');
@@ -174,7 +171,7 @@ function updateTimer() {
   const big = $('#bigTimer');
   if (big) { big.textContent = fmtClock(left); big.classList.toggle('low', left < 10000); }
   const sec = Math.ceil(left / 1000);
-  if (left > 0 && sec <= 5 && sec !== lastTickSec && ['day', 'vote', 'night'].includes(view?.phase)) { lastTickSec = sec; audio.sfx('tick'); }
+  if (left > 0 && sec <= 5 && sec !== lastTickSec && ['day', 'vote', 'night'].includes(view?.phase)) { lastTickSec = sec; }
 }
 setInterval(updateTimer, 250);
 
@@ -182,8 +179,7 @@ setInterval(updateTimer, 250);
 function renderHome(prefill = '') {
   view = null; prevView = null; stageKey = '';
   $('#side').hidden = true; $('#app').classList.remove('with-side'); $('#chatFab').hidden = true;
-  setTime('night'); audio.setAmbient('lobby');
-  const name = ui.homeName || localStorage.getItem('mn-name') || '';
+  setTime('night');  const name = ui.homeName || localStorage.getItem('mn-name') || '';
   const code = prefill || ui.homeCode || '';
   $('#stage').innerHTML = `<section class="home"><div class="hero">
     <div class="enter"><div class="emblem">${EMBLEM}</div></div>
@@ -235,7 +231,6 @@ async function doCreate(resume = null) {
       onHello: msg => {
         const r = game.join(msg.name, msg.token);
         if (r.error) return { error: r.error };
-        audio.sfx('join');
         return { id: r.player.id, token: r.player.token, after: () => game.broadcast() };
       },
       onMessage: (id, msg) => { const err = game.handle(id, msg); if (err) hostNet.send(id, { t: 'err', code: err }); },
@@ -309,7 +304,6 @@ function onMessage(msg) {
 }
 
 function send(msg) {
-  audio.unlock();
   if (mode === 'host') { const err = game.handle(myId, msg); if (err) toast(t(err), true); }
   else if (mode === 'client') clientNet.send(msg);
 }
@@ -358,38 +352,26 @@ function onPhase(prev, v) {
   else if (ph === 'dawn' || ph === 'day') setTime('day');
   else if (ph === 'vote' || ph === 'verdict') setTime('blood');
   else if (ph === 'over') setTime(v.winner?.team === 'mafia' ? 'blood' : v.winner?.team === 'town' ? 'gold' : 'night');
-  audio.setAmbient({ lobby: 'lobby', reveal: 'lobby', night: 'night', dawn: 'day', day: 'day', vote: 'tense', verdict: 'tense', over: null }[ph]);
   if (!prev) return;
-  const lang = getLang();
   if (ph === 'reveal') {
-    audio.sfx('night');
     announce({ icon: 'mask', kicker: t('ph_reveal'), title: t('brand'), sub: esc(t('keepSecret')) });
-    audio.speak(t('n_reveal'), lang);
   } else if (ph === 'night') {
-    audio.sfx('night');
     announce({ icon: 'moon', kicker: t('nightN', { n: v.round }), title: t('nightTitle'), color: '#b9b4ff' });
-    audio.speak(t('n_night'), lang);
   } else if (ph === 'dawn') {
     const ds = v.lastNight?.deaths || [];
     const lines = ds.map(d => t('died_' + d.how, { name: nameOf(d.id) }));
-    if (ds.length) { flash(); audio.sfx('death'); } else audio.sfx('bell');
+    if (ds.length) flash();
     const iDied = ds.some(d => d.id === v.me);
     announce({ icon: ds.length ? 'skull' : 'sun', kicker: t('dayN', { n: v.round }), title: iDied ? t('dead') : t('dawnTitle'), sub: esc(ds.length ? lines.join(' ') : (v.lastNight?.saved ? t('peacefulSaved') : t('peaceful'))), color: ds.length ? '#ff8b8f' : '#ffc58a', ms: 3400 });
-    audio.speak(ds.length ? t('n_dawnDeath', { names: lines.join(' ') }) : t('n_dawnPeace'), lang);
   } else if (ph === 'vote') {
-    audio.sfx('vote');
     announce({ icon: 'vote', kicker: v.runoff ? t('tieRunoff') : t('dayN', { n: v.round }), title: t('voteTitle'), color: '#ff8b8f', ms: 2000 });
-    audio.speak(t('n_vote'), lang);
   } else if (ph === 'verdict') {
     const vd = v.verdict;
-    if (vd?.eliminated) { flash(); audio.sfx('death'); audio.speak(t('n_elim', { name: nameOf(vd.eliminated) }), lang); }
-    else { audio.sfx('alert'); audio.speak(vd?.reason === 'tie' ? t('tieRunoff') : t('n_noElim'), lang); }
+    if (vd?.eliminated) flash();
   } else if (ph === 'over') {
     const won = didWin(v);
-    audio.sfx(won ? 'win' : 'lose');
     const team = v.winner.team;
     announce({ icon: team === 'mafia' ? 'r_mafia' : team === 'jester' ? 'r_jester' : 'trophy', kicker: won ? t('youWon') : t('youLost'), title: t('win_' + team), color: team === 'mafia' ? '#ff6b70' : team === 'jester' ? '#c38bff' : '#f6dba4', ms: 3600 });
-    audio.speak(t('n_win_' + team), lang);
   }
 }
 
@@ -696,7 +678,7 @@ function renderChat() {
     return `<div class="msg ${m.from === v.me ? 'mine' : ''} ${m.ch !== 'day' ? m.ch : ''}">${tok(p, 'xs')}<div class="bubble"><div class="who" style="color:${PALETTE[(p?.color || 0) % PALETTE.length]}">${esc(p?.name || '?')}${m.ch !== 'day' ? ` <span class="tag">${t(CH_LABEL[m.ch])}</span>` : ''}</div><div class="txt">${esc(m.text)}</div></div></div>`;
   }).join('') : `<div class="chat-empty">${t('noMessages')}</div>`;
   if (atBottom || ui.lastChatId === 0) log.scrollTop = log.scrollHeight;
-  if (ui.lastChatId && fresh && !ui.chatVisible) { ui.unread += fresh; audio.sfx('click'); }
+  if (ui.lastChatId && fresh && !ui.chatVisible) { ui.unread += fresh; }
   ui.lastChatId = lastId;
   updateFab();
 }
@@ -708,7 +690,6 @@ function updateFab() {
 
 // ---------------------------------------------------------------- events
 function onAct(act, el) {
-  audio.unlock();
   switch (act) {
     case 'create': return doCreate();
     case 'join': return doJoin();
@@ -720,22 +701,19 @@ function onAct(act, el) {
       if (!view) { if (mode === 'home') renderHome($('#codeIn')?.value); else renderBar(); } else { ui.lastChatId = 0; rerender(); }
       return;
     }
-    case 'sound': audio.setSound(!audio.soundOn()); return renderBar();
-    case 'voice': audio.setVoice(!audio.voiceEnabled()); return renderBar();
     case 'leave': return leave();
     case 'copy': navigator.clipboard?.writeText(el.dataset.link).then(() => toast(t('copied')), () => toast(el.dataset.link)); return;
     case 'share': navigator.share?.({ title: t('brand'), text: t('tagline'), url: el.dataset.link }).catch(() => {}); return;
     case 'peek': ui.peek = !ui.peek; return renderBar();
     case 'flip': {
-      ui.flipped = !ui.flipped; audio.sfx('flip');
-      $('.rcard')?.classList.toggle('flipped', ui.flipped);
+      ui.flipped = !ui.flipped;      $('.rcard')?.classList.toggle('flipped', ui.flipped);
       const m = $('#mates'); if (m) m.hidden = !ui.flipped;
       const rb = $('#readyBtn'); if (rb && !meP()?.ready) rb.disabled = !ui.flipped;
       return;
     }
-    case 'ready': audio.sfx('select'); return send({ t: 'ready' });
-    case 'target': audio.sfx('select'); return send({ t: 'night', target: el.dataset.id });
-    case 'vote': audio.sfx('select'); return send({ t: 'vote', target: el.dataset.id });
+    case 'ready': return send({ t: 'ready' });
+    case 'target': return send({ t: 'night', target: el.dataset.id });
+    case 'vote': return send({ t: 'vote', target: el.dataset.id });
     case 'skip': return send({ t: 'skip' });
     case 'hostSkip': return send({ t: 'hostSkip' });
     case 'start': return send({ t: 'start' });
@@ -771,7 +749,6 @@ document.addEventListener('change', e => {
   if (el.dataset.roleToggle) send({ t: 'settings', patch: { role: el.dataset.roleToggle, on: el.checked } });
   if ('revealToggle' in el.dataset) send({ t: 'settings', patch: { reveal: el.checked } });
 });
-document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 $('#announce').addEventListener('click', () => $('#announce').classList.remove('on'));
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 $('#chatForm').addEventListener('submit', e => {
